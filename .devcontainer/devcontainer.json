@@ -1,5 +1,6 @@
 {
   "tasks": {
-    "build": "gem install bundler && bundle install"
+    "build": "gem install bundler && bundle install",
+    "test": "bundle install && rake"
   }
 }
