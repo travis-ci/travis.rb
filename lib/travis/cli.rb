@@ -92,6 +92,18 @@ module Travis
       $stdout = stdout if stdout
     end
 
+    def list_commands
+      commands.map(&:command_name)
+    end
+
+    def command_description(name)
+      command(name).description
+    end
+
+    def command_usage(name)
+      command(name).new.usage
+    end
+
     private
 
     def try_const_get(name)

@@ -33,20 +33,20 @@ module Travis
       end
 
       def api_commands
-        CLI.commands.select do |cmd|
+        CLI.list_commands.select do |cmd|
           cmd.ancestors.include?(CLI::ApiCommand) &&
             !cmd.ancestors.include?(CLI::RepoCommand)
         end.sort_by { |c| c.command_name }
       end
 
       def repo_commands
-        CLI.commands.select do |cmd|
+        CLI.list_commands.select do |cmd|
           cmd.ancestors.include? CLI::RepoCommand
         end.sort_by { |c| c.command_name }
       end
 
       def other_commands
-        CLI.commands.reject do |cmd|
+        CLI.list_commands.reject do |cmd|
           cmd.ancestors.include? CLI::ApiCommand
         end.sort_by { |c| c.command_name }
       end

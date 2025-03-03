@@ -450,6 +450,29 @@ module Travis
       def endpoint_option
         ''
       end
+
+      def self.list_commands
+        CLI.constants.map { |n| try_const_get(n) }.select { |c| command? c }.map(&:command_name)
+      end
+
+      def self.command_description(name)
+        command(name).description
+      end
+
+      def self.command_usage(name)
+        command(name).new.usage
+      end
+
+      private
+
+      def self.try_const_get(name)
+        CLI.const_get(name)
+      rescue Exception
+      end
+
+      def self.command?(constant)
+        constant.is_a? Class and constant < Command and !constant.abstract?
+      end
     end
   end
 end
