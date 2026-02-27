@@ -1,8 +1,8 @@
-# The Travis Client [![Build Status](https://travis-ci.org/travis-ci/travis.rb.svg?branch=master)](https://travis-ci.org/travis-ci/travis.rb)
+# The Travis Client [![Build Status](https://app.travis-ci.com/travis-ci/travis.rb.svg?branch=master)](https://app.travis-ci.com/github/travis-ci/travis.rb)
 
-![The Travis Mascot](http://about.travis-ci.org/images/travis-mascot-200px.png)
+![The Travis Mascot](https://about.travis-ci.org/images/travis-mascot-200px.png)
 
-The [travis gem](https://rubygems.org/gems/travis) includes both a [command line client](#command-line-client) and a [Ruby library](#ruby-library) to interface with a Travis CI service. Both work with [travis-ci.org](https://travis-ci.org), [travis-ci.com](https://travis-ci.com) or any custom Travis CI setup you might have. Check out the [installation instructions](#installation) to get it running in no time.
+The [travis gem](https://rubygems.org/gems/travis) includes both a [command line client](#command-line-client) and a [Ruby library](#ruby-library) to interface with a Travis CI service using GitHub account. Both work with [travis-ci.com](https://travis-ci.com) or any custom Travis CI setup you might have. Check out the [installation instructions](#installation) to get it running in no time.
 
 ## Table of Contents
 
@@ -12,11 +12,13 @@ The [travis gem](https://rubygems.org/gems/travis) includes both a [command line
         * [`version`](#version) - outputs the client version
     * [General API Commands](#general-api-commands)
         * [`accounts`](#accounts) - displays accounts and their subscription status
-        * [`console`](#console) - interactive shell
+        * [`console`](#console) - interactive shell; requires `pry`
         * [`endpoint`](#endpoint) - displays or changes the API endpoint
         * [`login`](#login) - authenticates against the API and stores the token
         * [`monitor`](#monitor) - live monitor for what's going on
         * [`raw`](#raw) - makes an (authenticated) API call and prints out the result
+        * [`regenerate-token`](#regenerate-token) - regenerates the stored API token
+        * [`remove-token`](#remove-token) - deletes the stored API token
         * [`report`](#report) - generates a report useful for filing issues
         * [`repos`](#repos) - lists repositories the user has certain permissions on
         * [`sync`](#sync) - triggers a new sync with GitHub
@@ -33,7 +35,7 @@ The [travis gem](https://rubygems.org/gems/travis) includes both a [command line
         * [`encrypt`](#encrypt) - encrypts values for the .travis.yml
         * [`encrypt-file`](#encrypt-file) - encrypts a file and adds decryption steps to .travis.yml
         * [`env`](#env) - show or modify build environment variables
-        * [`history`](#history) - displays a projects build history
+        * [`history`](#history) - displays a project's build history
         * [`init`](#init) - generates a .travis.yml and enables the project
         * [`logs`](#logs) - streams test logs
         * [`open`](#open) - opens a build or job in the browser
@@ -45,7 +47,7 @@ The [travis gem](https://rubygems.org/gems/travis) includes both a [command line
         * [`show`](#show) - displays a build or job
         * [`sshkey`](#sshkey) - checks, updates or deletes an SSH key
         * [`status`](#status) - checks status of the latest build
-    * [Pro and Enterprise](#pro-and-enterprise)
+    * [Travis CI and Travis CI Enterprise](#travis-ci-and-travis-ci-enterprise)
     * [Environment Variables](#environment-variables)
     * [Desktop Notifications](#desktop-notifications)
     * [Plugins](#plugins)
@@ -81,7 +83,7 @@ The [travis gem](https://rubygems.org/gems/travis) includes both a [command line
 
 ## Command Line Client
 
-![](http://about.travis-ci.org/images/new-tricks.png)
+![](https://docs.travis-ci.com/images/new-tricks.png)
 
 There are three types of commands: [Non-API Commands](#non-api-commands), [General API Commands](#general-api-commands) and [Repository Commands](#repository-commands). All commands take the form of `travis COMMAND [ARGUMENTS] [OPTIONS]`. You can get a list of commands by running [`help`](#help).
 
@@ -124,6 +126,7 @@ API commands inherit all options from [Non-API Commands](#non-api-commands).
 Additionally, every API command understands the following options:
 
     -e, --api-endpoint URL           Travis API server to talk to
+        --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
         --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
         --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
     -t, --token [ACCESS_TOKEN]       access token to use
@@ -160,9 +163,13 @@ travis-ci (Travis CI): subscribed, 57 repositories
 
 #### `console`
 
+Provides an interactive shell via [pry](http://pry.github.io/).
+
 Running `travis console` gives you an interactive Ruby session with all the [entities](#entities) imported into global namespace.
 
-But why use this over just `irb -r travis`? For one, it will take care of authentication, setting the correct endpoint, etc, and it also allows you to pass in `--debug` if you are curious as to what's actually going on.
+This has advantages over `irb -r travis`, such as:
+* It will take care of authentication, setting the correct endpoint, etc.
+* It also allows you to pass in `--debug` if you are curious as to what's actually going on.
 
 ``` console
 $ travis console
@@ -173,6 +180,26 @@ $ travis console
 >> _.last_build
 => #<Travis::Client::Build: sinatra/sinatra#360>
 ```
+
+    Interactive shell; requires `pry`.
+    Usage: travis console [OPTIONS]
+    -h, --help                       Display help
+    -i, --[no-]interactive           be interactive and colorful
+    -E, --[no-]explode               don't rescue exceptions
+        --skip-version-check         don't check if travis client is up to date
+        --skip-completion-check      don't check if auto-completion is set up
+    -e, --api-endpoint URL           Travis API server to talk to
+    -I, --[no-]insecure              do not verify SSL certificate of API endpoint
+        --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+        --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+        --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
+        --staging                    talks to staging system
+    -t, --token [ACCESS_TOKEN]       access token to use
+        --debug                      show API requests
+        --debug-http                 show HTTP(S) exchange
+    -X, --enterprise [NAME]          use enterprise setup (optionally takes name for multiple setups)
+        --adapter ADAPTER            Faraday adapter to use for HTTP requests
+    -x, --eval LINE                  run line of ruby
 
 #### `endpoint`
 
@@ -192,7 +219,7 @@ $ curl "$(travis endpoint)/docs" > docs.html
 It can also be used to set the default API endpoint used for [General API Commands](#general-api-commands):
 
 ``` console
-$ travis endpoint --pro --set-default
+$ travis endpoint --com --set-default
 API endpoint: https://api.travis-ci.com/ (stored as default)
 ```
 
@@ -208,22 +235,12 @@ default API endpoint dropped (was https://api.travis-ci.com/)
 The `login` command will, well, log you in. That way, all subsequent commands that run against the same endpoint will be authenticated.
 
 ``` console
-$ travis login
-We need your GitHub login to identify you.
-This information will not be sent to Travis CI, only to GitHub.
-The password will not be displayed.
-
-Try running with --github-token or --auto if you don't want to enter your password anyway.
-
-Username: rkh
-Password: *******************
-
-Successfully logged in!
+$ travis login --pro --github-token ghp_********
+Successfully logged in as rkh!
 ```
 
-As you can see above, it will ask you for your GitHub user name and password, but not send these to Travis CI. Instead, it will use them to create a GitHub API token, show the token to Travis, which then on its own checks if you really are who you say you are, and gives you an access token for the Travis API in return. The client will then delete the GitHub token again, just to be sure. But don't worry, all that happens under the hood and fully automatic.
-
-If you don't want it to send your credentials to GitHub, you can create a GitHub token on your own and supply it via `--github-token`. In that case, the client will not delete the GitHub token (as it can't, it needs your password to do this). Travis CI will not store the token, though - after all, it already should have a valid token for you in the database.
+You need to use a GitHub token and supply it via `--github-token`. Travis CI will not store the token, though - after all, it already should have a valid token for you in the database.
+*NOTE*: When creating a GitHub token, see [GitHub Permissions used by travis-ci.com](https://docs.travis-ci.com/user/github-oauth-scopes/#travis-ci-for-private-projects) or [GitHub Permissions used by travis-ci.org](https://docs.travis-ci.com/user/github-oauth-scopes/#travis-ci-for-open-source-projects). The token permissions are dependent on use of travis-ci.com or travis-ci.org and not if they are public or private repositories.
 
 A third option is for the really lazy: `--auto`. In this mode the client will try to find a GitHub token for you and just use that. This will only work if you have a [global GitHub token](https://help.github.com/articles/git-over-https-using-oauth-token) stored in your [.netrc](http://blogdown.io/c4d42f87-80dd-45d5-8927-4299cbdf261c/posts/574baa68-f663-4dcf-88b9-9d41310baf2f). If you haven't heard of this, it's worth looking into in general. Again: Travis CI will not store that token.
 
@@ -232,7 +249,7 @@ A third option is for the really lazy: `--auto`. In this mode the client will tr
 This command makes Travis CI forget your access token.
 
 ``` console
-$ travis logout --pro
+$ travis logout --com
 Successfully logged out!
 ```
 
@@ -244,7 +261,7 @@ Successfully logged out!
         -E, --[no-]explode               don't rescue exceptions
             --skip-version-check         don't check if travis client is up to date
         -e, --api-endpoint URL           Travis API server to talk to
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -286,7 +303,7 @@ Similarly, you can limit it to builds/jobs for pull requests via `--pull` and fo
 The monitor command can also send out [desktop notifications](#desktop-notifications):
 
 ``` console
-$ travis monitor --pro -n
+$ travis monitor --com -n
 Monitoring travis-ci.com:
 ...
 ```
@@ -314,12 +331,30 @@ $ travis raw /repos/travis-ci/travis.rb
 
 Use `--json` if you'd rather prefer the output to be JSON.
 
+#### `regenerate-token`
+
+This command is used to regenerate the stored API token. New token will be stored in the config.
+
+``` console
+$ travis regenerate-token
+Successfully regenerated the token!
+```
+
+#### `remove-token`
+
+This command is used to remove the access token from the config, log out the user and disable the token.
+
+``` console
+$ travis remove-token
+Successfully removed the access token!
+```
+
 #### `report`
 
 When inspecting a bug or reporting an issue, it can be handy to include a report about the system and configuration used for running a command.
 
 ``` console
-$ travis report --pro
+$ travis report --com
 System
 Ruby:                     Ruby 2.0.0-p195
 Operating System:         Mac OS X 10.8.5
@@ -342,7 +377,7 @@ pro:                      https://api.travis-ci.com/ (access token, current)
 org:                      https://api.travis-ci.org/ (access token)
 
 Last Exception
-An error occurred running `travis whoami --pro`:
+An error occurred running `travis whoami --com`:
     Travis::Client::Error: access denied
         from ...
 
@@ -364,7 +399,7 @@ This command can also list all known repos and the endpoint to use for them via 
             --skip-completion-check      don't check if auto-completion is set up
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -414,7 +449,7 @@ travis-ci/gh: disabled :(
         -i, --[no-]interactive           be interactive and colorful
         -E, --[no-]explode               don't rescue exceptions
         -e, --api-endpoint URL           Travis API server to talk to
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -422,7 +457,7 @@ travis-ci/gh: disabled :(
         -b, --background                 will trigger sync but not block until sync is done
         -f, --force                      will force sync, even if one is already running
 
-Sometimes the infos Travis CI has about users and repositories become out of date. If that should happen, you can manually trigger a sync:
+Sometimes the info Travis CI has about users and repositories become out of date. If that should happen, you can manually trigger a sync:
 
 ``` console
 $ travis sync
@@ -546,7 +581,7 @@ $ git clone "https://github.com/$(travis whoami)/some_project"
         --skip-completion-check      don't check if auto-completion is set up
     -e, --api-endpoint URL           Travis API server to talk to
     -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-        --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+        --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
         --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
     -t, --token [ACCESS_TOKEN]       access token to use
         --debug                      show API requests
@@ -558,7 +593,7 @@ Repository commands have all the options [General API Commands](#general-api-com
 
 Additionally, you can specify the Repository to talk to by providing `--repo owner/name`. However, if you invoke the command inside a clone of the project, the client will figure out this option on its own. Note that it uses the tracked [git remote](http://www.kernel.org/pub/software/scm/git/docs/git-remote.html) for the current branch (and defaults to 'origin' if no tracking is set) to do so. You can use `--store-repo SLUG` once to override it permanently.
 
-It will also automatically pick [Travis Pro](https://travis-ci.com) if it is a private project. You can of course override this decission with `--pro`, `--org` or `--api-endpoint URL`
+It will also automatically pick [travis-ci.com](https://travis-ci.com) if it is a private project. You can of course override this decision with `--com`, `--org` or `--api-endpoint URL`
 
 #### `branches`
 
@@ -590,7 +625,7 @@ For more fine grained control and older builds on a specific branch, see [`histo
             --skip-completion-check      don't check if auto-completion is set up
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -675,7 +710,7 @@ job #57.1 has been canceled
 
 #### `disable`
 
-If you want to turn of a repository temporarily or indefinitely, you can do so with the `disable` command:
+If you want to turn off a repository temporarily or indefinitely, you can do so with the `disable` command:
 
 ``` console
 $ travis disable
@@ -704,16 +739,23 @@ If you don't want the sync to be triggered, use `--skip-sync`.
 
 #### `encrypt`
 
-    Usage: travis encrypt [args..] [options]
+    Encrypts values for the .travis.yml.
+    Usage: travis encrypt [ARGS..] [OPTIONS]
         -h, --help                       Display help
         -i, --[no-]interactive           be interactive and colorful
         -E, --[no-]explode               don't rescue exceptions
             --skip-version-check         don't check if travis client is up to date
+            --skip-completion-check      don't check if auto-completion is set up
         -e, --api-endpoint URL           Travis API server to talk to
+        -I, --[no-]insecure              do not verify SSL certificate of API endpoint
             --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
+            --staging                    talks to staging system
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
+            --debug-http                 show HTTP(S) exchange
+        -X, --enterprise [NAME]          use enterprise setup (optionally takes name for multiple setups)
             --adapter ADAPTER            Faraday adapter to use for HTTP requests
         -r, --repo SLUG                  repository to use (will try to detect from current git clone)
         -R, --store-repo SLUG            like --repo, but remembers value for current directory
@@ -739,7 +781,7 @@ For deploy keys, it is really handy to pipe them into the command:
 $ cat id_rsa | travis encrypt
 ```
 
-Another use case for piping files into it: If you have a file with sensitive environment variables, like foreman's [.env](http://ddollar.github.com/foreman/#ENVIRONMENT) file, you can add tell the client to encrypt every line separately via `--split`:
+Another use case for piping files into it: If you have a file with sensitive environment variables, like foreman's [.env](http://ddollar.github.com/foreman/#ENVIRONMENT) file, you can tell the client to encrypt every line separately via `--split`:
 
 ``` console
 $ cat .env | travis encrypt --split
@@ -780,10 +822,14 @@ There are two ways the client can treat existing values:
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
             --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
+            --staging                    talks to staging system
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
+            --debug-http                 show HTTP(S) exchange
         -X, --enterprise [NAME]          use enterprise setup (optionally takes name for multiple setups)
+            --adapter ADAPTER            Faraday adapter to use for HTTP requests
         -r, --repo SLUG                  repository to use (will try to detect from current git clone)
         -R, --store-repo SLUG            like --repo, but remembers value for current directory
         -K, --key KEY                    encryption key to be used (randomly generated otherwise)
@@ -843,7 +889,7 @@ Commit all changes to your .travis.yml.
             --skip-completion-check      don't check if auto-completion is set up
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
             --staging                    talks to staging system
         -t, --token [ACCESS_TOKEN]       access token to use
@@ -882,7 +928,7 @@ $ travis env unset foo bar
 
 #### `history`
 
-    Displays a projects build history.
+    Displays a project's build history.
     Usage: travis history [options]
         -h, --help                       Display help
         -i, --[no-]interactive           be interactive and colorful
@@ -891,7 +937,7 @@ $ travis env unset foo bar
             --skip-completion-check      don't check if auto-completion is set up
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -963,7 +1009,7 @@ $ travis history --limit 3 --pull-request 5
         -E, --[no-]explode               don't rescue exceptions
             --skip-version-check         don't check if travis client is up to date
         -e, --api-endpoint URL           Travis API server to talk to
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -1111,7 +1157,7 @@ Public key for travis-ci/travis.rb:
 Whereas the `--fingerprint` flag will print out the key's fingerprint:
 
 ``` console
-$ travis pubkey --pem
+$ travis pubkey --fingerprint
 Public key for travis-ci/travis.rb:
 
 9f:57:01:4b:af:42:67:1e:b4:3c:0f:b6:cd:cc:c0:04
@@ -1211,7 +1257,7 @@ Helps you configure Travis addons.
         -E, --[no-]explode               don't rescue exceptions
             --skip-version-check         don't check if travis client is up to date
         -e, --api-endpoint URL           Travis API server to talk to
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -1232,7 +1278,7 @@ Encrypt API key? |yes|
 
 #### `show`
 
-Displays general infos about the latest build:
+Displays general info about the latest build:
 
 ``` console
 $ travis show
@@ -1317,7 +1363,7 @@ Config:        rvm: 1.9.3
         -E, --[no-]explode               don't rescue exceptions
         -e, --api-endpoint URL           Travis API server to talk to
         -I, --[no-]insecure              do not verify SSL certificate of API endpoint
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -1332,7 +1378,7 @@ Config:        rvm: 1.9.3
         -g, --generate                   generate SSH key and set up for given GitHub user
         -p, --passphrase PASSPHRASE      pass phrase to decrypt with when using --upload
 
-*This feature is for [Pro and Enterprise](#pro-and-enterprise) only.*
+*This feature is for [private and Enterprise](#travis-ci-and-travis-ci-enterprise) only.*
 
 With the `sshkey` command you can check if there is a custom SSH key set up. Custom SSH keys are used for cloning the repository.
 
@@ -1375,7 +1421,7 @@ Uploading public key to GitHub.
 Uploading private key to Travis CI.
 ```
 
-See the [private dependencies example](examples/cli/private_dependencies.md) for an in-detail description.
+See [Private Dependencies](https://docs.travis-ci.com/user/private-dependencies/) for an in-detail description.
 
 #### `status`
 
@@ -1384,7 +1430,7 @@ See the [private dependencies example](examples/cli/private_dependencies.md) for
         -i, --[no-]interactive           be interactive and colorful
         -E, --[no-]explode               don't rescue exceptions
         -e, --api-endpoint URL           Travis API server to talk to
-            --pro                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
+            --com                        short-cut for --api-endpoint 'https://api.travis-ci.com/'
             --org                        short-cut for --api-endpoint 'https://api.travis-ci.org/'
         -t, --token [ACCESS_TOKEN]       access token to use
             --debug                      show API requests
@@ -1400,14 +1446,14 @@ Outputs a one line status message about the project's last build. With `-q` that
 $ travis status -qpx && cap deploy
 ```
 
-### Pro and Enterprise
+### Travis CI and Travis CI Enterprise
 
-By default, [General API Commands](#general-api-commands) will talk to [api.travis-ci.org](https://api.travis-ci.org). You can change this by supplying `--pro` for [api.travis-ci.com](https://api.travis-ci.com) or `--api-endpoint` with your own endpoint. Note that all [Repository Commands](#repository-commands) will try to figure out the API endpoint to talk to automatically depending on the project's visibility on GitHub.
+By default, [General API Commands](#general-api-commands) will talk to [api.travis-ci.org](https://api.travis-ci.org). You can change this by supplying `--com` for [api.travis-ci.com](https://api.travis-ci.com) or `--api-endpoint` with your own endpoint. Note that all [Repository Commands](#repository-commands) will try to figure out the API endpoint to talk to automatically depending on the project's visibility on GitHub.
 
 ``` console
-$ travis login --pro
+$ travis login --com
 ...
-$ travis monitor --pro -m
+$ travis monitor --com -m
 ...
 ```
 
@@ -1434,8 +1480,8 @@ Note that currently [Repository Commands](#repository-commands) will not be able
 
 You can set the following environment variables to influence the travis behavior:
 
-* `$TRAVIS_TOKEN` - access token to use when the `--token` flag is not user
-* `$TRAVIS_ENDPOINT` - API endpoint to use when the `--api-endpoint`, `--org` or `--pro` flag is not used
+* `$TRAVIS_TOKEN` - access token to use when the `--token` flag is not used
+* `$TRAVIS_ENDPOINT` - API endpoint to use when the `--api-endpoint`, `--org` or `--com` flag is not used
 * `$TRAVIS_CONFIG_PATH` - directory to store configuration in (defaults to ~/.travis)
 
 ### Desktop Notifications
@@ -1522,26 +1568,6 @@ puts "Hello #{Travis::User.current.name}!"
 ```
 
 Travis CI will not store that token.
-
-It also ships with a tool for generating a GitHub token from a user name and password via the GitHub API:
-
-``` ruby
-require 'travis'
-require 'travis/tools/github'
-
-# drop_token will make the token a temporary one
-github = Travis::Tools::Github.new(drop_token: true) do |g|
-  g.ask_login    = -> { print("GitHub login:     "); gets }
-  g.ask_password = -> { print("Password:         "); gets }
-  g.ask_otp      = -> { print("Two-factor token: "); gets }
-end
-
-github.with_token do |token|
-  Travis.github_auth(token)
-end
-
-puts "Hello #{Travis::User.current.name}!"
-```
 
 There is also `travis/auto_login`, which will try to read the CLI configuration or .netrc for a Travis CI or GitHub token to authenticate with automatically:
 
@@ -1957,23 +1983,39 @@ MyTravis::Repository.find('rails/rails')
 
 ## Installation
 
-Make sure you have at least [Ruby](http://www.ruby-lang.org/en/downloads/) 1.9.3 (2.0.0 recommended) installed.
+Make sure you have at least [Ruby](http://www.ruby-lang.org/en/downloads/) 2.3.0 (2.6.0 recommended) installed.
 
 You can check your Ruby version by running `ruby -v`:
 
     $ ruby -v
-    ruby 2.0.0p195 (2013-05-14 revision 40734) [x86_64-darwin12.3.0]
+    ruby 2.3.0p0 (2015-12-25 revision 53290) [x86_64-linux]
 
 Then run:
 
-    $ gem install travis -v 1.8.4 --no-rdoc --no-ri
+On OSX and Linux:
+
+    $ gem install travis --no-document
+
+(For older versions of `gem`, replace `--no-document` with `--no-rdoc --no-ri`.)
+
+On Windows:
+
+    $ gem install travis
+
+If you do not have write access to the system gem directory, you'll need to perform a local install by adding ```--user-install```. You also need to ensure the local gem directory is on your PATH.
 
 Now make sure everything is working:
 
     $ travis version
-    1.8.4
+    1.14.0
 
 See also [Note on Ubuntu](#ubuntu) below.
+
+### Note on Ruby 2.3
+
+For Ruby 2.3.x, be sure to have a compatible version of `faraday` installed; e.g.,
+
+    $ gem install faraday -v 1.0.1
 
 ### Development Version
 
@@ -1983,13 +2025,23 @@ You can also install the development version via RubyGems:
 
 We automatically publish a new development version after every successful build.
 
+### Running Locally
+
+If you want to try out your changes locally:
+
+```
+bundle install # install the dependencies
+bundle exec bin/travis a-command # run your command
+```
+
 ### Updating your Ruby
 
-If you have an outdated Ruby version, you should use your package system or a Ruby Installer to install a recent Ruby.
+If you have an outdated Ruby version, or your OS doesn't come with Ruby pre-installed,
+you should use your package system or a Ruby Installer to install a recent Ruby.
 
 #### Mac OS X via Homebrew
 
-Mac OSX prior to 10.9 ships with a very dated Ruby version. You can use [Homebrew](http://mxcl.github.io/homebrew/) to install a recent version:
+You can use [Homebrew](http://mxcl.github.io/homebrew/) to install a recent version:
 
     $ brew install ruby
     $ gem update --system
@@ -2000,28 +2052,14 @@ On Windows, we recommend using the [RubyInstaller](http://rubyinstaller.org/), w
 
 #### Other Unix systems
 
-On other Unix systems, like Linux, use your package system to install Ruby. Please inquire before hand which package you might actually want to install, as for some distributions `ruby` might actually still be 1.8.7 or older.
+On other Unix systems, like Linux, use your package system to install Ruby.
 
-Debian:
+Debian, Ubuntu:
 
-    $ sudo apt-get install ruby1.9.3 ruby1.9.3-dev ruby-switch
-    $ sudo ruby-switch --set ruby1.9.3
-
-Ubuntu:
-
-    $ sudo apt-get install python-software-properties
-    $ sudo apt-add-repository ppa:brightbox/ruby-ng
     $ sudo apt-get update
-    $ sudo apt-get install ruby2.1 ruby-switch
-    $ sudo ruby-switch --set ruby2.1
+    $ sudo apt-get install ruby
 
-Fedora:
-
-    $ sudo yum install ruby ruby-devel
-
-Arch Linux:
-
-    $ sudo pacman -S ruby
+For other Linux distributions, refer to their respective documentation.
 
 #### Ruby versioning tools
 
@@ -2031,60 +2069,136 @@ You can of course always compile Ruby from source, though then you are left with
 
 ### Troubleshooting
 
-#### Ubuntu
-
-On certain versions of Ubuntu (e.g., 13.10), you need to install the corresponding `-dev` package
-in order to build the C extension on which `travis` gem depends.
-
-For the stock Ubuntu 13.10, run:
-
-    $ sudo apt-get install ruby1.9.1-dev
-
-If you updated to Ruby 2.1 as shown above:
-
-    $ sudo apt-get install ruby2.1-dev
-
-#### Mac OS X
-
-If you start with a clean Mac OS X, you will have to install the XCode Command Line Tools, which are necessary for installing native extensions. You can do so via `xcode-select`:
-
-    $ xcode-select --install
-
-Mac OS X 10.9.2 shipped with a slightly broken Ruby version. If you want to install the gem via the system Ruby and you get an error, you might have to run the following instead:
-
-    $ ARCHFLAGS=-Wno-error=unused-command-line-argument-hard-error-in-future gem install travis
-
 #### Upgrading from travis-cli
 
 If you have the old `travis-cli` gem installed, you should `gem uninstall travis-cli`, just to be sure, as it ships with an executable that is also named `travis`.
 
-## Version History
+#### `uninitialized constant Faraday::Error::ConnectionFailed`
 
-**1.8.0** (July 15, 2015)
+You might see this error message if you have Typhoeus version prior to version 1.4.0
+and Faraday 1.0 and up.
+You can eradicate this problem by either:
+
+1. Update Typhoeus to version 1.4.0 or later
+1. Remove typhoeus entirely
+
+See https://github.com/travis-ci/travis.rb/issues/768#issuecomment-700220351 for more details.
+
+## Version History
+### 1.14.0
+
+* Remove org references https://github.com/travis-ci/travis.rb/pull/861
+
+### 1.13.0
+
+* Default API endpoint switched https://github.com/travis-ci/travis.rb/pull/840
+* Api key regenerate https://github.com/travis-ci/travis.rb/pull/842
+
+### 1.12.0
+
+* Upgraded ruby version to 3.2 https://github.com/travis-ci/travis.rb/pull/848
+* Added API Key Reset Capabilities https://github.com/travis-ci/travis.rb/pull/842
+* Fix travis lint issues https://github.com/travis-ci/travis.rb/pull/840
+
+### 1.11.1
+
+* Fix `travis sshkey --generate` https://github.com/travis-ci/travis.rb/pull/820
+
+### 1.11.0
+
+* Removed authentication with password https://github.com/travis-ci/travis.rb/pull/811
+
+### 1.10.1
+
+* Fix `travis monitor` command https://github.com/travis-ci/travis.rb/pull/770
+
+### 1.10.0 (September 22, 2020)
+
+* Requires Ruby 2.3.0 or later (2.6.0 or later is recommended)
+* Display a meaningful message when Travis API is unavailable. https://github.com/travis-ci/travis.rb/issues/753
+* Eschew `which` to find a command on the system. https://github.com/travis-ci/travis.rb/pull/765
+* Fix `--list-github-token` flag. https://github.com/travis-ci/travis.rb/pull/766
+* FFI is no longer required. https://github.com/travis-ci/travis.rb/pull/758
+* Typhoeus is no longer required, but remains supported (used if installed). https://github.com/travis-ci/travis.rb/pull/756
+
+### 1.9.1 (May 19, 2020)
+
+* Fix `--no-interactive` flag in `encrypt` and `encrypt-file` commands https://github.com/travis-ci/travis.rb/pull/738
+* Display commit SHA in `show` https://github.com/travis-ci/travis.rb/pull/739
+* Display more helpful message when GitHub token given by `--github-token` is
+  deficient https://github.com/travis-ci/travis.rb/issues/708
+* Fix `--pull-request` flag in `history` command https://github.com/travis-ci/travis.rb/issues/382
+
+### 1.9.0 (April 27, 2020)
+
+* Require Ruby 2.3 and up
+* Add Ruby 2.7 support
+
+* Validate `-r` argument form https://github.com/travis-ci/travis.rb/issues/281
+* Verify `.travis.yml` is valid before sending to the server https://github.com/travis-ci/travis.rb/issues/706
+* Skip version check if rubygems.org is down https://github.com/travis-ci/travis.rb/issues/246
+* Documentation updates
+  https://github.com/travis-ci/travis.rb/pull/641
+  https://github.com/travis-ci/travis.rb/pull/567
+  https://github.com/travis-ci/travis.rb/pull/446
+  https://github.com/travis-ci/travis.rb/pull/363
+  https://github.com/travis-ci/travis.rb/pull/665
+  https://github.com/travis-ci/travis.rb/pull/737
+* Fix `json` dependency https://github.com/travis-ci/travis.rb/issues/508
+* Add `bash` template https://github.com/travis-ci/travis.rb/pull/332
+* Add `elixir` template https://github.com/travis-ci/travis.rb/pull/471
+* Hardcode `pgrep` path https://github.com/travis-ci/travis.rb/pull/570
+* Fix `travis restart` command https://github.com/travis-ci/travis.rb/pull/416
+* Define `skip_cleanup` for `setup` command if using `dpl` v1 https://github.com/travis-ci/travis.rb/pull/704
+* Prevent `.bashrc` from failing when init file is not present https://github.com/travis-ci/travis.rb/pull/595
+
+### 1.8.13 (April 7, 2020)
+
+* Add support for [`gh`](https://github.com/travis-ci/gh) [0.16.0](https://rubygems.org/gems/gh/versions/0.16.0)
+
+### 1.8.12 (March 23, 2020)
+
+* Fix `encrypt-file` command (https://github.com/travis-ci/travis.rb/pull/715)
+* Fix `console` command (https://github.com/travis-ci/travis.rb/issues/654)
+* Ask for confirmation when `encrypt` and `encrypt-file` commands receive
+  `-a`, `--add` flag (https://github.com/travis-ci/travis.rb/issues/651)
+
+### 1.8.11 (March 2, 2020)
+
+* Generate unique key-iv pair for each file (https://github.com/travis-ci/travis.rb/pull/678)
+* Add logout command
+
+### 1.8.10 (May 5, 2019)
+
+### 1.8.8 (March 3, 2017)
+
+* Fix auto-login for when token is locally available
+
+### 1.8.0 (July 15, 2015)
 
 * Fix listener for pusher changes on [travis-ci.org](https://travis-ci.org).
 * Change `monitor` command to only monitor personal repositories if `common` channel is not available.
 
-**1.7.7** (May 26, 2015)
+### 1.7.7 (May 26, 2015)
 
 * Fix `travis whatsup` for fresh Travis Enterprise installations.
 
-**1.7.6** (April 08, 2015)
+### 1.7.6 (April 08, 2015)
 
 * Add support for "received" build state.
 * Fix issue with archived logs.
 * On version check, do not kill the process if a newer version has been released.
 
-**1.7.5** (January 15, 2015)
+### 1.7.5 (January 15, 2015)
 
 * Add support for url.<remote>.insteadOf
 * Fix packaging error with 1.7.4, in which Code Deploy setup code was not included
 
-**1.7.4** (November 12, 2014)
+### 1.7.4 (November 12, 2014)
 
 * Add `travis setup codedeploy`
 
-**1.7.3** (November 10, 2014)
+### 1.7.3 (November 10, 2014)
 
 * Add `travis setup biicode`
 * Add `travis env clear`
@@ -2092,7 +2206,7 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Fix bug in S3 ACL settings.
 * Make `travis console` work with newer pry versions.
 
-**1.7.2** (September 17, 2014)
+### 1.7.2 (September 17, 2014)
 
 * Add `travis setup elasticbeanstalk`.
 * Properly display educational accounts in `travis accounts`.
@@ -2100,14 +2214,14 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Fix SSL verification issue on OS X Yosemite and certain Linux setups.
 * Be more forgiving with outdated API version (Enterprise).
 * Better handling of multibyte characters in archived logs.
-* Use more restricitve permissions for the config file.
+* Use more restrictive permissions for the config file.
 
-**1.7.1** (August 9, 2014)
+### 1.7.1 (August 9, 2014)
 
 * Better error message when trying to encrypt a string that is too long.
 * Fix Validation failed error using `travis sshkey --upload`.
 
-**1.7.0** (August 5, 2014)
+### 1.7.0 (August 5, 2014)
 
 * Add `travis encrypt-file`.
 * Add `--store-repo`/`-R` to repository commands to permanently store the slug for a repository.
@@ -2120,16 +2234,16 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Have `travis sshkey --upload` check that the content is a private key.
 * Make `travis sshkey --upload` prompt for and remove the pass phrase if the key is encrypted.
 
-**1.6.17** (July 25, 2014)
+### 1.6.17 (July 25, 2014)
 
 * Add `travis sshkey` and corresponding Ruby API.
 * Make desktop notifications work on Mac OS X 10.10.
 
-**1.6.16** (July 19, 2014)
+### 1.6.16 (July 19, 2014)
 
 * Fix check for updates.
 
-**1.6.15** (July 18, 2014)
+### 1.6.15 (July 18, 2014)
 
 * Add `travis env [list|add|set|copy]`.
 * Add `Repository#env_vars`.
@@ -2143,29 +2257,29 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Proper handling for empty or broken config files.
 * Reset terminal colors after `travis logs`.
 
-**1.6.14** (June 17, 2014)
+### 1.6.14 (June 17, 2014)
 
 * Add `travis lint` command and Ruby API.
 
-**1.6.13** (June 15, 2014)
+### 1.6.13 (June 15, 2014)
 
 * Added Deis and Hackage setup support.
 
-**1.6.12** (June 12, 2014)
+### 1.6.12 (June 12, 2014)
 
 * Added artifacts setup support.
 
-**1.6.11** (May 12, 2014)
+### 1.6.11 (May 12, 2014)
 
 * Added Cloud 66 and Ninefold setup support.
 * Require typhoeus 0.6.8 and later.
 
-**1.6.10** (April 24, 2014)
+### 1.6.10 (April 24, 2014)
 
 * Better CloudFoundry support
 * Update Faraday to version 0.9.
 
-**1.6.9** (April 9, 2014)
+### 1.6.9 (April 9, 2014)
 
 * Add `--limit` to `travis requests`.
 * Add `--committer` option to `travis history`.
@@ -2175,7 +2289,7 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Update Rubinius version generated by `travis init ruby`.
 * Improve setup when running `travis` executable that has not been installed via RubyGems.
 
-**1.6.8** (March 12, 2014)
+### 1.6.8 (March 12, 2014)
 
 * Display annotations in `travis show`.
 * Add `travis requests` to see build requests Travis CI has received.
@@ -2183,7 +2297,7 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Add `Repository#requests` to Ruby library.
 * Fix behavior for missing entities.
 
-**1.6.7** (January 30, 2014)
+### 1.6.7 (January 30, 2014)
 
 * Properly display OS for projects tested on multiple operating systems.
 * Better error message when using an invalid access token.
@@ -2195,11 +2309,11 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Do not have the client raise on unknown API entities.
 * Do not try and resolve missing commit data (as it will lead to a 404).
 
-**1.6.6** (December 16, 2013)
+### 1.6.6 (December 16, 2013)
 
-* Fix `travis login --pro` for new users.
+* Fix `travis login --com` for new users.
 
-**1.6.5** (December 16, 2013)
+### 1.6.5 (December 16, 2013)
 
 * Add `travis settings` command for accessing repository settings.
 * Add `travis setup opsworks`.
@@ -2210,11 +2324,11 @@ If you have the old `travis-cli` gem installed, you should `gem uninstall travis
 * Only ask for GitHub two-factor auth token if two-factor auth is actually required.
 * Fix access right check for `travis caches`.
 
-**1.6.4** (December 16, 2013)
+### 1.6.4 (December 16, 2013)
 
 Release was yanked. See 1.6.5 for changes.
 
-**1.6.3** (November 27, 2013)
+### 1.6.3 (November 27, 2013)
 
 * Fix OS detection on Windows.
 * Add `travis repos` command.
@@ -2230,7 +2344,7 @@ Release was yanked. See 1.6.5 for changes.
 * User proper API endpoint for streaming logs, as old endpoint has been removed.
 * Make tests run on Rubinius 2.x.
 
-**1.6.2** (November 8, 2013)
+### 1.6.2 (November 8, 2013)
 
 * Remove worker support, as API endpoints have been removed from Travis CI.
 * Improve OS detection.
@@ -2241,22 +2355,22 @@ Release was yanked. See 1.6.5 for changes.
 * Increase and improve debug output.
 * Only load pry if console command is actually invoked, not when it is loaded (for instance by `travis help`).
 
-**1.6.1** (November 4, 2013)
+### 1.6.1 (November 4, 2013)
 
 * Update autocompletion when updating travis gem.
 
-**1.6.0** (November 4, 2013)
+### 1.6.0 (November 4, 2013)
 
 * Add `travis cache` to list and delete directory caches.
 * Add `travis report` to give a report of the system, endpoint, configuration and last exception.
 * Add `Cache` entity.
 * Keep `travis monitor` running on API errors.
 
-**1.5.8** (October 24, 2013)
+### 1.5.8 (October 24, 2013)
 
 * Fix bug in completion code that stopped command line client from running.
 
-**1.5.7** (October 24, 2013)
+### 1.5.7 (October 24, 2013)
 
 * Improve logic for automatically figuring out a repository slug based on the tracked git remote.
 * Display error if argument passed to `-r` is not a full slug.
@@ -2269,7 +2383,7 @@ Release was yanked. See 1.6.5 for changes.
 * Make streaming API, and thus the `monitor` and `logs` command, work with enterprise installations.
 * Add `--build`, `--push` and `--pull` flags to monitor command to allow filtering events.
 
-**1.5.6** (October 22, 2013)
+### 1.5.6 (October 22, 2013)
 
 * Add `travis setup appfog` and `travis setup s3`.
 * Use new API for fetching a single branch for Repository#branch. This also circumvents the 25 branches limit.
@@ -2296,14 +2410,14 @@ Release was yanked. See 1.6.5 for changes.
 * Add `--insecure` to turn off SSL verification.
 * Add `--enterprise`/`-X` option for Travis Enterprise integration.
 
-**1.5.5** (October 2, 2013)
+### 1.5.5 (October 2, 2013)
 
 * Add `travis setup pypi`
 * Add `travis setup npm`
 * When loading accounts, set all flag to true.
 * Fix bug where session.config would be nil instead of a hash.
 
-**1.5.4** (September 7, 2013)
+### 1.5.4 (September 7, 2013)
 
 * Make `travis monitor` send out desktop notifications.
 * List available templates on `travis init --help`.
@@ -2319,7 +2433,7 @@ Release was yanked. See 1.6.5 for changes.
 * Add `travis endpoint --github`.
 * Make `travis accounts` handle accounts without name better.
 
-**1.5.3** (August 22, 2013)
+### 1.5.3 (August 22, 2013)
 
 * Fix issues on Windows.
 * Improve `travis setup rubygems` (automatically figure out API token for newer RubyGems versions, offer to only release tagged commits, allow changing gem name).
@@ -2327,7 +2441,7 @@ Release was yanked. See 1.6.5 for changes.
 * Smarter check if travis gem is outdated.
 * Better error messages for non-existing build/job numbers.
 
-**1.5.2** (August 18, 2013)
+### 1.5.2 (August 18, 2013)
 
 * Add `travis cancel`.
 * Add `Build#cancel` and `Job#cancel` to Ruby API.
@@ -2336,13 +2450,13 @@ Release was yanked. See 1.6.5 for changes.
 * Make it possible to configure cli via env variables (`$TRAVIS_TOKEN`, `$TRAVIS_ENDPOINT` and `$TRAVIS_CONFIG_PATH`).
 * Improve `travis setup cloudcontrol`.
 
-**1.5.1** (August 15, 2013)
+### 1.5.1 (August 15, 2013)
 
 * Add `travis setup engineyard`.
 * Add `travis setup cloudcontrol`.
 * Silence warnings when running `travis help` or `travis console`.
 
-**1.5.0** (August 7, 2013)
+### 1.5.0 (August 7, 2013)
 
 * Add `travis setup rubygems`.
 * Add `travis accounts`.
@@ -2356,7 +2470,7 @@ Release was yanked. See 1.6.5 for changes.
 * Be smarter about warnings when running `travis encrypt`.
 * Improve documentation.
 
-**1.4.0** (July 26, 2013)
+### 1.4.0 (July 26, 2013)
 
 * Add `travis init`
 * Improve install documentation, especially for people from outside the Ruby community
@@ -2365,14 +2479,14 @@ Release was yanked. See 1.6.5 for changes.
 * Switch to Typhoeus as default HTTP adapter
 * Fix tests for forks
 
-**1.3.1** (July 21, 2013)
+### 1.3.1 (July 21, 2013)
 
 * Add `travis whatsup --my-repos`, which corresponds to the "My Repositories" tab in the web interface
 * It is now recommended to use Ruby 2.0, any Ruby version prior to 1.9.3 will lead to a warning being displayed. Disable with `--skip-version-check`.
 * Add `--override` and `--append` to `travis encrypt`, make default behavior depend on key.
 * Add shorthand for `travis encrypt --add`.
 
-**1.3.0** (July 20, 2013)
+### 1.3.0 (July 20, 2013)
 
 * Add `travis setup [heroku|openshift|nodejitsu|sauce_connect]`
 * Add `travis branches`
@@ -2381,47 +2495,47 @@ Release was yanked. See 1.6.5 for changes.
 * Improve error message when calling `travis logs` with a matrix build number
 * Check if travis gem is up to date from time to time (CLI only, not when used as library)
 
-**1.2.8** (July 19, 2013)
+### 1.2.8 (July 19, 2013)
 
 * Make pubkey print out key in ssh encoding, add --pem flag for old format
 * Fix more encoding issues
 * Fix edge cases that broke history view
 
-**1.2.7** (July 15, 2013)
+### 1.2.7 (July 15, 2013)
 
 * Add pubkey command
 * Remove all whitespace from an encrypted string
 
-**v1.2.6** (July 7, 2013)
+### v1.2.6 (July 7, 2013)
 
 * Improve output of history command
 
-**v1.2.5** (July 7, 2013)
+### v1.2.5 (July 7, 2013)
 
 * Fix encoding issue
 
-**v1.2.4** (July 7, 2013)
+### v1.2.4 (July 7, 2013)
 
 * Allow empty commit message
 
-**v1.2.3** (June 27, 2013)
+### v1.2.3 (June 27, 2013)
 
 * Fix encoding issue
 * Will detect github repo from other remotes besides origin
 * Add clear_cache(!) to Travis::Namespace
 
-**v1.2.2** (May 24, 2013)
+### v1.2.2 (May 24, 2013)
 
 * Fixed `travis disable`.
 * Fix edge cases around `travis encrypt`.
 
-**v1.2.1** (May 24, 2013)
+### v1.2.1 (May 24, 2013)
 
 * Builds with high build numbers are properly aligned when running `travis history`.
 * Don't lock against a specific backports version, makes it easier to use it as a Ruby library.
 * Fix encoding issues.
 
-**v1.2.0** (February 22, 2013)
+### v1.2.0 (February 22, 2013)
 
 * add `--adapter` to API endpoints
 * added branch to `show`
@@ -2433,22 +2547,22 @@ Release was yanked. See 1.6.5 for changes.
 * add worker support to the ruby library
 * adjust artifacts/logs code to upstream api changes
 
-**v1.1.3** (January 26, 2013)
+### v1.1.3 (January 26, 2013)
 
 * use persistent HTTP connections (performance for commands with example api requests)
 * include round trip time in debug output
 
-**v1.1.2** (January 24, 2013)
+### v1.1.2 (January 24, 2013)
 
 * `token` command
 * no longer wrap $stdin in delegator (caused bug on some Linux systems)
 * correctly detect when running on Windows, even on JRuby
 
-**v1.1.1** (January 22, 2013)
+### v1.1.1 (January 22, 2013)
 
 * Make pry a runtime dependency rather than a development dependency.
 
-**v1.1.0** (January 21, 2013)
+### v1.1.0 (January 21, 2013)
 
 * New commands: `console`, `status`, `show`, `logs`, `history`, `restart`, `sync`, `enable`, `disable`, `open` and `whatsup`.
 * `--debug` option for all API commands.
@@ -2458,29 +2572,29 @@ Release was yanked. See 1.6.5 for changes.
 * Print warning when running "encrypt owner/project data", as it's not supported by the new client.
 * Improved documentation.
 
-**v1.0.3** (January 15, 2013)
+### v1.0.3 (January 15, 2013)
 
 * Fix `-r slug` for repository commands. (#3)
 
-**v1.0.2** (January 14, 2013)
+### v1.0.2 (January 14, 2013)
 
 * Only bundle CA certs needed to verify Travis CI and GitHub domains.
 * Make tests pass on Windows.
 
-**v1.0.1** (January 14, 2013)
+### v1.0.1 (January 14, 2013)
 
 * Improve `encrypt --add` behavior.
 
-**v1.0.0** (January 14, 2013)
+### v1.0.0 (January 14, 2013)
 
 * Fist public release.
 * Improved documentation.
 
-**v1.0.0pre2**  (January 14, 2013)
+### v1.0.0pre2  (January 14, 2013)
 
 * Added Windows support.
 * Suggestion to run `travis login` will add `--org` if needed.
 
-**v1.0.0pre** (January 13, 2013)
+### v1.0.0pre (January 13, 2013)
 
 * Initial public prerelease.
